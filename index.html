@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="FitOne" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0F1115" />
+  <meta name="description" content="FitOne — Athletic Pulse gym tracker and daily micro-fitness challenge PWA for iPhone. Track sets, reps, weight, live rest timers, PRs, and streaks offline." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <title>FitOne — Gym &amp; Daily Challenge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-frame">
+    <!-- Persistent Active Session Banner (when user browses another tab mid-workout) -->
+    <button type="button" id="active-session-pill" class="active-session-pill hidden" aria-label="Return to active workout">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span id="active-pill-title" class="active-pill-title">LIVE WORKOUT</span>
+      <span id="active-pill-timer" class="active-pill-timer mono">00:00</span>
+      <span class="active-pill-cta">RESUME &rsaquo;</span>
+    </button>
+
+    <!-- Main Scrollable Viewport -->
+    <main class="main-scroll" id="main-scroll">
+      <!-- ================================================================
+           TAB 1: TODAY (Daily Micro-Challenge + Gym Splits)
+           ================================================================ -->
+      <section id="tab-today" class="tab-panel active" aria-label="Today">
+        <header class="top-header">
+          <div class="brand-lockup">
+            <div class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                <path d="M13 2L4.5 13.5h6L9.5 22 19.5 10h-6L13 2z"/>
+              </svg>
+            </div>
+            <div>
+              <h1 class="brand-wordmark">FITONE</h1>
+              <div id="today-date-sub" class="brand-sub">READY TO TRAIN</div>
+            </div>
+          </div>
+
+          <div class="header-right">
+            <button type="button" id="btn-sound-quick" class="icon-chip" title="Toggle timer sounds" aria-label="Toggle timer sounds">
+              <span id="sound-quick-icon" aria-hidden="true">🔊</span>
+            </button>
+            <div id="header-streak-pill" class="streak-pill" title="Current workout streak">
+              <span aria-hidden="true">🔥</span>
+              <span id="header-streak-count">0</span>
+              <span class="streak-unit">DAYS</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- iOS Install Nudge (shown in iOS Safari when not yet added to Home Screen) -->
+        <div id="ios-install-banner" class="install-banner hidden" role="region" aria-label="Install on iPhone">
+          <div class="install-banner-body">
+            <div class="install-banner-title">Install FitOne on your iPhone</div>
+            <div class="install-banner-text">
+              Tap <strong>Share</strong> <span class="ios-share-glyph" aria-hidden="true"><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V3m0 0L6.5 6.5M10 3l3.5 3.5"/><path d="M4 10v6a1 1 0 001 1h10a1 1 0 001-1v-6"/></svg></span> in Safari, then <strong>Add to Home Screen</strong> for full-screen offline gym mode.
+            </div>
+          </div>
+          <button type="button" id="btn-dismiss-install" class="icon-close-sm" aria-label="Dismiss install tip">&times;</button>
+        </div>
+
+        <!-- Weekly Streak Momentum Card -->
+        <div class="card streak-banner-card">
+          <div class="streak-banner-top">
+            <div>
+              <div class="eyebrow coral">WEEKLY MOMENTUM</div>
+              <div id="weekly-goal-headline" class="streak-banner-headline">0 of 4 workouts this week</div>
+            </div>
+            <div id="weekly-xp-badge" class="xp-pill">LVL 1 &bull; 0 XP</div>
+          </div>
+          <div id="week-dots-row" class="week-dots-row" aria-label="This week's workout days"></div>
+        </div>
+
+        <!-- Daily Micro-Challenge Hero Card -->
+        <article class="card hero-challenge-card" id="daily-challenge-card">
+          <div class="hero-card-top">
+            <span id="challenge-tag" class="tag-volt">TODAY'S CHALLENGE #1</span>
+            <button type="button" id="btn-swap-challenge" class="ghost-link-btn" title="Try a different daily challenge">
+              ↻ Swap
+            </button>
+          </div>
+          <h2 id="challenge-title" class="hero-title">50 EXPLOSIVE PUSH-UPS</h2>
+          <p id="challenge-desc" class="hero-subtitle">5 sets &times; 10 reps &bull; 45s rest &bull; Chest &amp; Triceps</p>
+
+          <div class="progress-meta-row">
+            <span id="challenge-progress-label" class="muted-label">0 of 5 sets completed</span>
+            <span id="challenge-progress-pct" class="pct-label mono">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="challenge-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div id="challenge-protocol-chips" class="protocol-mini-row"></div>
+
+          <button type="button" id="btn-start-challenge" class="btn-primary btn-full">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="M13 2L4.5 13.5h6L9.5 22 19.5 10h-6L13 2z"/>
+            </svg>
+            <span id="btn-start-challenge-label">START TODAY'S CHALLENGE</span>
+          </button>
+        </article>
+
+        <!-- Gym Workout Splits Section -->
+        <div class="section-header-row">
+          <div>
+            <div class="eyebrow volt">GYM SESSIONS</div>
+            <h2 class="section-title">START A WORKOUT</h2>
+          </div>
+          <button type="button" id="btn-new-routine-home" class="btn-chip-outline">+ Routine</button>
+        </div>
+
+        <button type="button" id="btn-quick-empty-gym" class="card quick-gym-cta">
+          <div class="quick-gym-icon" aria-hidden="true">+</div>
+          <div class="quick-gym-copy">
+            <div class="quick-gym-title">Empty Gym Workout</div>
+            <div class="quick-gym-sub">Freestyle sets, reps, weight &amp; live rest timer</div>
+          </div>
+          <span class="chevron" aria-hidden="true">&rsaquo;</span>
+        </button>
+
+        <div id="routines-grid" class="routines-grid"></div>
+
+        <!-- Warmup & Mobility Checklist -->
+        <div class="section-header-row">
+          <div>
+            <div class="eyebrow">PREP &amp; ACTIVATION</div>
+            <h2 class="section-title">WARMUP &amp; MOBILITY</h2>
+          </div>
+          <span id="warmup-counter" class="muted-pill mono">0/4</span>
+        </div>
+        <div id="warmup-list" class="card warmup-card"></div>
+      </section>
+
+      <!-- ================================================================
+           TAB 2: WORKOUT (Live Gym Tracker & Daily Challenge Runner)
+           ================================================================ -->
+      <section id="tab-workout" class="tab-panel" aria-label="Workout">
+        <!-- Idle Launcher (when no session is active) -->
+        <div id="workout-idle-view" class="workout-idle-view">
+          <header class="page-header">
+            <div>
+              <div class="eyebrow volt">LIVE TRAINER</div>
+              <h2 class="page-title">READY TO LIFT</h2>
+            </div>
+          </header>
+
+          <div class="card idle-hero-card">
+            <div class="idle-bolt-ring" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor">
+                <path d="M13 2L4.5 13.5h6L9.5 22 19.5 10h-6L13 2z"/>
+              </svg>
+            </div>
+            <h3 class="idle-title">No Active Session</h3>
+            <p class="idle-sub">Start a freestyle gym session, load one of your splits, or knock out today's micro-challenge.</p>
+            <div class="idle-actions">
+              <button type="button" id="btn-idle-start-gym" class="btn-primary btn-full">
+                START EMPTY GYM WORKOUT
+              </button>
+              <button type="button" id="btn-idle-start-challenge" class="btn-secondary btn-full">
+                ⚡ RUN TODAY'S CHALLENGE
+              </button>
+            </div>
+          </div>
+
+          <div class="section-header-row">
+            <div>
+              <div class="eyebrow">SAVED SPLITS</div>
+              <h3 class="section-title">QUICK LAUNCH</h3>
+            </div>
+          </div>
+          <div id="idle-routines-list" class="routines-grid"></div>
+        </div>
+
+        <!-- Active Challenge Runner View (Matches Stitch Screen 3) -->
+        <div id="challenge-active-view" class="hidden">
+          <header class="live-header">
+            <button type="button" id="btn-ch-end-top" class="icon-btn-sq" aria-label="End challenge">&times;</button>
+            <div class="live-header-center">
+              <div class="live-badge"><span class="pulse-dot"></span> LIVE CHALLENGE</div>
+              <div id="ch-live-clock" class="live-clock mono">00:00</div>
+            </div>
+            <button type="button" id="btn-ch-pause-top" class="icon-btn-sq" aria-label="Pause timer">⏸</button>
+          </header>
+
+          <!-- 5-Segment Set Progress Bar -->
+          <div class="card set-progress-card">
+            <div class="set-progress-top">
+              <span id="ch-set-label" class="set-heading">SET 1 OF 5</span>
+              <span id="ch-pct-label" class="pct-label mono">0%</span>
+            </div>
+            <div id="ch-segments" class="segments-row"></div>
+          </div>
+
+          <!-- Active Movement + Circular Clock / Rest Ring -->
+          <div class="card movement-card">
+            <div class="movement-badge-row">
+              <span class="eyebrow volt" id="ch-movement-kicker">ACTIVE MOVEMENT</span>
+              <span id="ch-rest-state-pill" class="state-pill active">WORK SET</span>
+            </div>
+            <h2 id="ch-movement-name" class="movement-title">EXPLOSIVE PUSH-UPS</h2>
+
+            <div class="ring-container">
+              <svg class="clock-ring-svg" viewBox="0 0 180 180" aria-hidden="true">
+                <circle class="ring-bg" cx="90" cy="90" r="76" />
+                <circle id="ch-ring-progress" class="ring-fg" cx="90" cy="90" r="76" stroke-dasharray="477.52" stroke-dashoffset="0" />
+              </svg>
+              <div class="ring-center">
+                <div id="ch-ring-label" class="ring-label">SET CLOCK</div>
+                <div id="ch-ring-time" class="ring-time mono">00:00</div>
+                <div id="ch-ring-sub" class="ring-sub">TAP COMPLETE WHEN DONE</div>
+              </div>
+            </div>
+
+            <!-- Rest Controls (visible during rest countdown) -->
+            <div id="ch-rest-controls" class="rest-controls-row hidden">
+              <button type="button" id="btn-ch-rest-minus" class="btn-chip-outline">-15s</button>
+              <button type="button" id="btn-ch-rest-plus" class="btn-chip-outline">+15s</button>
+              <button type="button" id="btn-ch-skip-rest" class="btn-chip-volt">SKIP REST &rsaquo;</button>
+            </div>
+
+            <div class="form-tip-box">
+              <span class="form-tip-icon" aria-hidden="true">💡</span>
+              <span id="ch-form-tip">Brace your core, lower chest with control, and explode up cleanly.</span>
+            </div>
+          </div>
+
+          <!-- Tactile Rep Stepper -->
+          <div class="card stepper-card">
+            <div class="stepper-header">
+              <span class="eyebrow">REPS THIS SET</span>
+              <span id="ch-target-hint" class="muted-label">Target: 10 reps</span>
+            </div>
+            <div class="stepper-controls">
+              <button type="button" id="btn-ch-rep-dec" class="stepper-btn" aria-label="Decrease reps">&minus;</button>
+              <div class="stepper-value-wrap">
+                <span id="ch-rep-val" class="stepper-value mono">10</span>
+                <span id="ch-rep-unit" class="stepper-unit">REPS</span>
+              </div>
+              <button type="button" id="btn-ch-rep-inc" class="stepper-btn" aria-label="Increase reps">+</button>
+            </div>
+          </div>
+
+          <!-- Primary Challenge Actions -->
+          <button type="button" id="btn-ch-complete-set" class="btn-primary btn-full btn-tall">
+            ✓ COMPLETE SET 1 (10 REPS)
+          </button>
+
+          <div class="action-split-row">
+            <button type="button" id="btn-ch-pause" class="btn-secondary">⏸ PAUSE</button>
+            <button type="button" id="btn-ch-end" class="btn-danger-outline">END WORKOUT</button>
+          </div>
+        </div>
+
+        <!-- Active Gym Workout View (Full Sets / Reps / Weight Logger) -->
+        <div id="gym-active-view" class="hidden">
+          <header class="live-header">
+            <button type="button" id="btn-gym-cancel" class="icon-btn-sq danger-text" aria-label="Discard workout">&times;</button>
+            <div class="live-header-center">
+              <div class="live-badge"><span class="pulse-dot"></span> <span id="gym-session-title-top">GYM WORKOUT</span></div>
+              <div id="gym-live-clock" class="live-clock mono">00:00</div>
+            </div>
+            <button type="button" id="btn-gym-finish-top" class="btn-chip-volt">FINISH</button>
+          </header>
+
+          <!-- Live Gym HUD -->
+          <div class="gym-hud-strip">
+            <div class="hud-metric">
+              <span class="hud-label">VOLUME</span>
+              <span id="gym-hud-volume" class="hud-value mono">0 lbs</span>
+            </div>
+            <div class="hud-metric">
+              <span class="hud-label">SETS DONE</span>
+              <span id="gym-hud-sets" class="hud-value mono">0 / 0</span>
+            </div>
+            <div class="hud-metric">
+              <span class="hud-label">REPS</span>
+              <span id="gym-hud-reps" class="hud-value mono">0</span>
+            </div>
+          </div>
+
+          <!-- Live Rest Timer Drawer (auto-activates when a set is checked off) -->
+          <div id="gym-rest-bar" class="card rest-bar hidden">
+            <div class="rest-bar-left">
+              <span class="rest-bar-kicker">REST TIMER</span>
+              <span id="gym-rest-countdown" class="rest-bar-clock mono">01:30</span>
+            </div>
+            <div class="rest-bar-actions">
+              <button type="button" id="btn-gym-rest-minus" class="mini-btn">-15s</button>
+              <button type="button" id="btn-gym-rest-plus" class="mini-btn">+15s</button>
+              <button type="button" id="btn-gym-rest-skip" class="mini-btn volt">SKIP</button>
+            </div>
+            <div class="rest-bar-track">
+              <div id="gym-rest-fill" class="rest-bar-fill" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- Editable Session Name + Quick Rest Trigger -->
+          <div class="gym-name-bar">
+            <input type="text" id="gym-workout-name-input" class="gym-title-input" value="Push Day" aria-label="Workout name" />
+            <button type="button" id="btn-gym-manual-rest" class="btn-chip-outline mono" title="Start rest timer">⏱ Rest</button>
+          </div>
+
+          <!-- Exercise Cards Container -->
+          <div id="gym-exercises-container" class="gym-exercises-container"></div>
+
+          <!-- Add Exercise & Finish Controls -->
+          <button type="button" id="btn-open-exercise-picker" class="btn-secondary btn-full">
+            + ADD EXERCISE
+          </button>
+
+          <button type="button" id="btn-gym-finish-bottom" class="btn-primary btn-full btn-tall">
+            ✓ FINISH &amp; SAVE WORKOUT
+          </button>
+
+          <button type="button" id="btn-gym-discard-bottom" class="btn-danger-outline btn-full">
+            DISCARD WORKOUT
+          </button>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           TAB 3: PROGRESS (Your Journey — Calendar, PRs, Badges, History)
+           ================================================================ -->
+      <section id="tab-progress" class="tab-panel" aria-label="Progress">
+        <header class="page-header">
+          <div>
+            <div class="eyebrow volt">PROGRESS &amp; STATS</div>
+            <h2 class="page-title">YOUR JOURNEY</h2>
+          </div>
+          <div id="progress-level-pill" class="xp-pill">LVL 1</div>
+        </header>
+
+        <!-- 3 KPI Cards -->
+        <div class="kpi-grid-3">
+          <div class="card kpi-card">
+            <span class="kpi-tag volt">TOTAL</span>
+            <span id="stat-total-workouts" class="kpi-val mono">0</span>
+            <span class="kpi-label">Workouts</span>
+          </div>
+          <div class="card kpi-card highlight-coral">
+            <span class="kpi-tag coral">STREAK</span>
+            <span id="stat-current-streak" class="kpi-val mono">0d</span>
+            <span class="kpi-label">Active Days</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-tag emerald">30D VOLUME</span>
+            <span id="stat-month-volume" class="kpi-val mono">0k</span>
+            <span id="stat-volume-unit-lbl" class="kpi-label">Total lbs</span>
+          </div>
+        </div>
+
+        <!-- Monthly Streak Calendar -->
+        <article class="card calendar-card">
+          <div class="calendar-header">
+            <button type="button" id="btn-cal-prev" class="icon-btn-sm" aria-label="Previous month">&lsaquo;</button>
+            <div class="calendar-title-wrap">
+              <div id="cal-month-label" class="calendar-month">DECEMBER 2026</div>
+              <div id="cal-month-summary" class="calendar-sub">0 training days</div>
+            </div>
+            <button type="button" id="btn-cal-next" class="icon-btn-sm" aria-label="Next month">&rsaquo;</button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+          </div>
+          <div id="cal-grid" class="cal-grid"></div>
+          <div id="cal-selected-day-detail" class="cal-day-detail hidden"></div>
+        </article>
+
+        <!-- Weekly Activity Chart -->
+        <article class="card chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="eyebrow">LAST 7 DAYS</div>
+              <h3 class="card-heading">TRAINING LOAD</h3>
+            </div>
+            <span id="chart-week-total" class="muted-pill mono">0 sets</span>
+          </div>
+          <div id="weekly-bars" class="weekly-bars"></div>
+        </article>
+
+        <!-- Personal Records -->
+        <div class="section-header-row">
+          <div>
+            <div class="eyebrow emerald">PERSONAL RECORDS</div>
+            <h3 class="section-title">TOP LIFTS (EST. 1RM)</h3>
+          </div>
+        </div>
+        <div id="prs-list" class="card prs-card"></div>
+
+        <!-- Badges & Milestones -->
+        <div class="section-header-row">
+          <div>
+            <div class="eyebrow coral">ACHIEVEMENTS</div>
+            <h3 class="section-title">BADGES &amp; MILESTONES</h3>
+          </div>
+        </div>
+        <div id="badges-grid" class="badges-grid"></div>
+
+        <!-- Recent Workout Log -->
+        <div class="section-header-row">
+          <div>
+            <div class="eyebrow">HISTORY</div>
+            <h3 class="section-title">RECENT WORKOUT LOG</h3>
+          </div>
+        </div>
+        <div id="history-list" class="history-list"></div>
+
+        <!-- Tomorrow's Teaser -->
+        <article class="card teaser-card">
+          <div class="eyebrow volt">TOMORROW'S MICRO-CHALLENGE</div>
+          <div id="tomorrow-teaser-title" class="teaser-title">60 EXPLOSIVE AIR SQUATS</div>
+          <div id="tomorrow-teaser-sub" class="teaser-sub">Unlocks at midnight &bull; Keep your streak alive</div>
+        </article>
+      </section>
+
+      <!-- ================================================================
+           TAB 4: PROFILE (Athlete Settings, Routines, iPhone Setup, Data)
+           ================================================================ -->
+      <section id="tab-profile" class="tab-panel" aria-label="Profile">
+        <header class="page-header">
+          <div>
+            <div class="eyebrow volt">ATHLETE &amp; PREFERENCES</div>
+            <h2 class="page-title">PROFILE</h2>
+          </div>
+          <span id="pwa-status-badge" class="status-badge">WEB</span>
+        </header>
+
+        <!-- Athlete Identity Card -->
+        <article class="card athlete-card">
+          <div class="athlete-avatar" id="profile-avatar-initials">M</div>
+          <div class="athlete-info">
+            <input type="text" id="input-athlete-name" class="athlete-name-input" value="Athlete" aria-label="Athlete display name" />
+            <div id="profile-rank-sub" class="athlete-rank">LEVEL 1 ROOKIE &bull; 0 XP</div>
+          </div>
+        </article>
+
+        <!-- iPhone App Setup Guide Card -->
+        <article class="card ios-guide-card" id="profile-ios-guide">
+          <div class="eyebrow volt">IPHONE HOME SCREEN</div>
+          <h3 class="card-heading">INSTALL AS AN APP</h3>
+          <p class="body-muted">
+            FitOne runs offline with full-screen iPhone support. Open this URL in <strong>Safari</strong>, tap the <strong>Share</strong> icon at the bottom, and choose <strong>Add to Home Screen</strong>.
+          </p>
+        </article>
+
+        <!-- Preferences Card -->
+        <article class="card settings-card">
+          <div class="eyebrow">TRAINING SETTINGS</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Weight Unit</div>
+              <div class="setting-sub">Used for all gym lifts &amp; volume</div>
+            </div>
+            <div class="segmented-control" role="group" aria-label="Weight unit">
+              <button type="button" id="unit-lbs" class="seg-btn active">lbs</button>
+              <button type="button" id="unit-kg" class="seg-btn">kg</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Weekly Goal</div>
+              <div class="setting-sub">Target training days per week</div>
+            </div>
+            <div class="mini-stepper">
+              <button type="button" id="btn-goal-dec" class="mini-step-btn" aria-label="Decrease weekly goal">&minus;</button>
+              <span id="pref-weekly-goal" class="mono bold">4</span>
+              <button type="button" id="btn-goal-inc" class="mini-step-btn" aria-label="Increase weekly goal">+</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Default Gym Rest Timer</div>
+              <div class="setting-sub">Auto-starts after each checked set</div>
+            </div>
+            <select id="select-rest-seconds" class="select-dark" aria-label="Default rest duration">
+              <option value="45">45s</option>
+              <option value="60">60s</option>
+              <option value="90" selected>90s</option>
+              <option value="120">2m</option>
+              <option value="180">3m</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Timer &amp; PR Sounds</div>
+              <div class="setting-sub">Subtle audio beep when rest finishes</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-sound" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Auto-Start Rest Timer</div>
+              <div class="setting-sub">Trigger countdown on set check-off</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-auto-rest" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </article>
+
+        <!-- Custom Routines Manager -->
+        <article class="card settings-card">
+          <div class="setting-header-row">
+            <div>
+              <div class="eyebrow volt">TEMPLATES</div>
+              <h3 class="card-heading">MY GYM ROUTINES</h3>
+            </div>
+            <button type="button" id="btn-new-routine-profile" class="btn-chip-volt">+ New</button>
+          </div>
+          <div id="profile-routines-list" class="profile-routines-list"></div>
+        </article>
+
+        <!-- Backup & Demo Data -->
+        <article class="card settings-card">
+          <div class="eyebrow">DATA &amp; BACKUP</div>
+          <div class="data-actions-grid">
+            <button type="button" id="btn-export-data" class="btn-secondary">⬇ Export Backup</button>
+            <button type="button" id="btn-import-data" class="btn-secondary">⬆ Import Backup</button>
+            <input type="file" id="import-file-input" accept="application/json" class="hidden" />
+          </div>
+          <div class="data-actions-grid" style="margin-top: 10px;">
+            <button type="button" id="btn-load-demo" class="btn-chip-outline btn-full-pad">⚡ Load Sample Streak</button>
+            <button type="button" id="btn-reset-data" class="btn-danger-outline btn-full-pad">Reset All Data</button>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar (iOS Safe-Area Aware) -->
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <button type="button" class="nav-item active" data-tab="today" aria-current="page">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+          <path d="M13 2L4.5 13.5h6L9.5 22 19.5 10h-6L13 2z"/>
+        </svg>
+        <span>TODAY</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="workout">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>
+        </svg>
+        <span>WORKOUT</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="progress">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 20V14M10 20V8M16 20V11M22 20V4"/>
+        </svg>
+        <span>PROGRESS</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="profile">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>
+        </svg>
+        <span>PROFILE</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================================================================
+       MODAL: EXERCISE PICKER (40+ Built-in + Custom Exercise)
+       ================================================================ -->
+  <div id="modal-exercise-picker" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+    <div class="modal-sheet">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h3 id="picker-title" class="modal-title">ADD EXERCISE</h3>
+        <button type="button" class="icon-btn-sm" data-close-modal="modal-exercise-picker" aria-label="Close">&times;</button>
+      </div>
+      <div class="picker-search-wrap">
+        <input type="search" id="picker-search-input" class="input-dark" placeholder="Search bench, squat, curl, or type custom..." autocomplete="off" />
+      </div>
+      <div id="picker-muscle-chips" class="chips-scroll-row"></div>
+      <div id="picker-list" class="picker-list"></div>
+      <div class="picker-custom-row">
+        <button type="button" id="btn-add-custom-exercise" class="btn-secondary btn-full">
+          + Create Custom Exercise
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL: CREATE / EDIT ROUTINE
+       ================================================================ -->
+  <div id="modal-routine-editor" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="routine-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h3 id="routine-modal-title" class="modal-title">NEW GYM ROUTINE</h3>
+        <button type="button" class="icon-btn-sm" data-close-modal="modal-routine-editor" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body-scroll">
+        <label class="field-label" for="routine-name-input">Routine Name</label>
+        <input type="text" id="routine-name-input" class="input-dark" placeholder="e.g., Push Day, Upper Hypertrophy" />
+
+        <label class="field-label" for="routine-focus-input" style="margin-top: 12px;">Muscle Focus</label>
+        <input type="text" id="routine-focus-input" class="input-dark" placeholder="e.g., Chest, Shoulders &amp; Triceps" />
+
+        <div class="section-header-row" style="margin-top: 16px;">
+          <span class="eyebrow volt">EXERCISES</span>
+          <button type="button" id="btn-routine-add-ex" class="btn-chip-outline">+ Add Exercise</button>
+        </div>
+        <div id="routine-editor-exercises" class="routine-editor-exercises"></div>
+      </div>
+      <div class="modal-footer-actions">
+        <button type="button" id="btn-save-routine" class="btn-primary btn-full">SAVE ROUTINE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL: WORKOUT / CHALLENGE COMPLETED CELEBRATION (Stitch Screen 4)
+       ================================================================ -->
+  <div id="modal-celebration" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="celeb-title">
+    <div class="modal-sheet modal-full">
+      <div class="modal-header">
+        <button type="button" id="btn-celeb-close" class="icon-btn-sm" aria-label="Close">&times;</button>
+        <span class="eyebrow">WORKOUT SUMMARY</span>
+        <button type="button" id="btn-celeb-share-top" class="icon-btn-sm" aria-label="Share">↗</button>
+      </div>
+
+      <div class="modal-body-scroll celeb-body">
+        <div class="celeb-hero">
+          <div class="celeb-trophy" aria-hidden="true">🏆</div>
+          <div class="tag-volt" id="celeb-kicker">LEVEL UP</div>
+          <h2 id="celeb-title" class="celeb-title">WORKOUT CRUSHED!</h2>
+          <p id="celeb-subtitle" class="celeb-sub">Push Day logged &amp; streak locked in.</p>
+        </div>
+
+        <div class="card celeb-streak-card">
+          <div class="celeb-streak-left">
+            <span class="celeb-flame" aria-hidden="true">🔥</span>
+            <div>
+              <div id="celeb-streak-val" class="celeb-streak-val">1 DAY STREAK</div>
+              <div id="celeb-streak-note" class="celeb-streak-note">NEW PERSONAL RECORD</div>
+            </div>
+          </div>
+          <span id="celeb-xp-val" class="xp-pill">+150 XP</span>
+        </div>
+
+        <div class="celeb-metrics-grid">
+          <div class="card celeb-metric">
+            <span class="kpi-tag">DURATION</span>
+            <span id="celeb-duration" class="celeb-metric-val mono">06:42</span>
+          </div>
+          <div class="card celeb-metric">
+            <span class="kpi-tag volt" id="celeb-primary-metric-lbl">VOLUME</span>
+            <span id="celeb-primary-metric-val" class="celeb-metric-val mono">8,420 lbs</span>
+          </div>
+          <div class="card celeb-metric">
+            <span class="kpi-tag emerald">SETS / REPS</span>
+            <span id="celeb-sets-reps" class="celeb-metric-val mono">15 / 132</span>
+          </div>
+          <div class="card celeb-metric">
+            <span class="kpi-tag coral">EST. KCAL</span>
+            <span id="celeb-kcal" class="celeb-metric-val mono">245 kcal</span>
+          </div>
+        </div>
+
+        <div id="celeb-prs-box" class="card celeb-prs-box hidden"></div>
+
+        <div class="card celeb-recap-card">
+          <div class="eyebrow">SESSION RECAP</div>
+          <div id="celeb-recap-list" class="celeb-recap-list"></div>
+        </div>
+
+        <button type="button" id="btn-celeb-home" class="btn-primary btn-full btn-tall">
+          BACK TO HOME
+        </button>
+        <button type="button" id="btn-celeb-share" class="btn-secondary btn-full">
+          ↗ SHARE MY WORKOUT
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

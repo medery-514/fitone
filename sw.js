@@ -1,8 +1,9 @@
-const CACHE_NAME = 'fitone-pwa-v1';
+const CACHE_NAME = 'fitone-pwa-v2';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './demos.js',
   './app.js',
   './manifest.json',
   './favicon.svg',

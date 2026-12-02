@@ -283,6 +283,7 @@
         installBannerDismissed: false
       },
       customExercises: [],
+      exerciseVideos: {},
       routines: structuredClone(DEFAULT_ROUTINES),
       history: [],
       warmupsDone: { date: todayKey(), ids: [] },
@@ -303,6 +304,7 @@
   let editingRoutineId = null;
   let editingRoutineExercises = [];
   let lastCelebrationSummary = null;
+  let activeDemoContext = null;
 
   let wakeLockSentinel = null;
   let audioCtx = null;
@@ -320,7 +322,8 @@
         profile: { ...base.profile, ...(parsed.profile || {}) },
         routines: Array.isArray(parsed.routines) && parsed.routines.length ? parsed.routines : base.routines,
         history: Array.isArray(parsed.history) ? parsed.history : [],
-        customExercises: Array.isArray(parsed.customExercises) ? parsed.customExercises : []
+        customExercises: Array.isArray(parsed.customExercises) ? parsed.customExercises : [],
+        exerciseVideos: parsed.exerciseVideos && typeof parsed.exerciseVideos === 'object' ? parsed.exerciseVideos : {}
       };
     } catch {
       return defaultState();
@@ -940,7 +943,10 @@
               <div class="exercise-name">${escapeHtml(ex.name)}</div>
               <div class="exercise-meta">${escapeHtml(ex.muscle || 'Strength')} ${hasPr ? '<span class="pr-inline-tag">🏆 NEW PR</span>' : ''}</div>
             </div>
-            <button type="button" class="icon-btn-sm danger-text" data-remove-ex="${exIdx}" title="Remove exercise" aria-label="Remove ${escapeHtml(ex.name)}">&times;</button>
+            <div class="exercise-header-actions">
+              <button type="button" class="btn-demo-pill" data-open-demo="${escapeHtml(ex.name)}" data-demo-muscle="${escapeHtml(ex.muscle || 'Strength')}" title="Watch exercise form demo">▶ Demo</button>
+              <button type="button" class="icon-btn-sm danger-text" data-remove-ex="${exIdx}" title="Remove exercise" aria-label="Remove ${escapeHtml(ex.name)}">&times;</button>
+            </div>
           </div>
 
           <div class="set-table-head">
@@ -1594,15 +1600,179 @@
       listEl.innerHTML = `<div class="empty-hint">No matches. Tap <strong>+ Create Custom Exercise</strong> below to add "${escapeHtml(q)}".</div>`;
     } else {
       listEl.innerHTML = filtered.map((ex) => `
-        <button type="button" class="picker-item" data-choose-ex="${escapeHtml(ex.name)}" data-choose-muscle="${escapeHtml(ex.muscle)}">
-          <div>
-            <div class="picker-ex-name">${escapeHtml(ex.name)}</div>
-            <div class="picker-ex-muscle">${escapeHtml(ex.muscle)}</div>
-          </div>
-          <span class="pct-label">+</span>
-        </button>
+        <div class="picker-row-wrap">
+          <button type="button" class="picker-item" data-choose-ex="${escapeHtml(ex.name)}" data-choose-muscle="${escapeHtml(ex.muscle)}">
+            <div>
+              <div class="picker-ex-name">${escapeHtml(ex.name)}</div>
+              <div class="picker-ex-muscle">${escapeHtml(ex.muscle)}</div>
+            </div>
+            <span class="pct-label">+</span>
+          </button>
+          <button type="button" class="picker-demo-btn" data-open-demo="${escapeHtml(ex.name)}" data-demo-muscle="${escapeHtml(ex.muscle)}" title="Watch form demo for ${escapeHtml(ex.name)}" aria-label="Watch form demo for ${escapeHtml(ex.name)}">▶</button>
+        </div>
       `).join('');
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // Exercise Form Demo Player Modal (YouTube / Shorts / Vimeo / MP4 + Cues)
+  // --------------------------------------------------------------------------
+
+  function lookupDemoInfo(exerciseName, muscle, fallbackTip) {
+    const demos = window.FITONE_DEMOS || {};
+    const exact = demos[exerciseName]
+      || Object.entries(demos).find(([k]) => k.toLowerCase() === String(exerciseName || '').toLowerCase())?.[1]
+      || null;
+    const muscleCues = (window.FITONE_MUSCLE_CUES || {})[muscle] || {
+      cues: [
+        fallbackTip || 'Brace your core and control both the lowering and lifting phases of each rep.',
+        'Use a smooth, repeatable range of motion with stable joint alignment.',
+        'Exhale cleanly through the hardest part of the movement.'
+      ],
+      avoid: 'Using jerky momentum or sacrificing posture for extra weight.'
+    };
+    return {
+      ytId: exact?.ytId || null,
+      author: exact?.author || '',
+      videoTitle: exact?.title || '',
+      cues: exact?.cues || muscleCues.cues,
+      avoid: exact?.avoid || muscleCues.avoid
+    };
+  }
+
+  function openFormDemo(exerciseName, muscle = 'Strength', fallbackTip = '') {
+    activeDemoContext = { name: exerciseName, muscle, fallbackTip };
+    renderFormDemoModal();
+    document.getElementById('modal-form-demo').classList.remove('hidden');
+  }
+
+  function closeFormDemo() {
+    document.getElementById('modal-form-demo').classList.add('hidden');
+    // Unload iframe / video so playback and audio stop immediately
+    document.getElementById('demo-video-stage').innerHTML = '';
+    activeDemoContext = null;
+  }
+
+  function renderFormDemoModal() {
+    if (!activeDemoContext) return;
+    const { name, muscle, fallbackTip } = activeDemoContext;
+    const info = lookupDemoInfo(name, muscle, fallbackTip);
+    const customRaw = state.exerciseVideos?.[name] || '';
+    const parsedCustom = customRaw && window.parseFitOneVideoUrl ? window.parseFitOneVideoUrl(customRaw) : null;
+
+    document.getElementById('demo-muscle-tag').textContent = (muscle || 'STRENGTH').toUpperCase();
+    document.getElementById('demo-modal-title').textContent = name.toUpperCase();
+
+    const stage = document.getElementById('demo-video-stage');
+    const creditEl = document.getElementById('demo-source-credit');
+    const ytExtLink = document.getElementById('demo-yt-external');
+    const speedBar = document.getElementById('demo-speed-bar');
+    const urlInput = document.getElementById('demo-custom-url-input');
+    const resetBtn = document.getElementById('btn-demo-reset-url');
+
+    urlInput.value = customRaw;
+    resetBtn.classList.toggle('hidden', !customRaw);
+    speedBar.classList.add('hidden');
+
+    const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(name + ' proper form tutorial')}`;
+    const isOffline = navigator.onLine === false;
+
+    if (isOffline) {
+      stage.innerHTML = `
+        <div class="video-fallback">
+          <div class="video-fallback-icon">📶</div>
+          <div class="video-fallback-title">Offline Gym Mode</div>
+          <div class="video-fallback-sub">No internet detected — use your offline step-by-step form cues below.</div>
+        </div>
+      `;
+      creditEl.textContent = 'Offline • Coaching Cues Ready';
+      ytExtLink.href = parsedCustom?.url || (info.ytId ? `https://www.youtube.com/watch?v=${info.ytId}` : ytSearchUrl);
+    } else if (parsedCustom?.kind === 'mp4') {
+      stage.innerHTML = `
+        <video id="demo-html5-video" src="${escapeHtml(parsedCustom.url)}" controls playsinline webkit-playsinline loop preload="metadata"></video>
+      `;
+      creditEl.textContent = '★ Your Custom Video Clip';
+      ytExtLink.href = parsedCustom.url;
+      ytExtLink.textContent = 'Open Clip ↗';
+      speedBar.classList.remove('hidden');
+      document.querySelectorAll('[data-vid-speed]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.vidSpeed === '1');
+      });
+    } else if (parsedCustom?.kind === 'youtube' || (!parsedCustom && info.ytId)) {
+      const vidId = parsedCustom ? parsedCustom.id : info.ytId;
+      const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(vidId)}/hqdefault.jpg`;
+      stage.innerHTML = `
+        <button type="button" class="video-poster-btn" data-play-yt="${escapeHtml(vidId)}" aria-label="Play ${escapeHtml(name)} tutorial video">
+          <img class="video-poster-img" src="${thumbUrl}" alt="${escapeHtml(name)} form preview" loading="eager" />
+          <div class="video-poster-scrim">
+            <div class="video-play-orb">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" style="margin-left:3px;">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
+            </div>
+            <span class="video-play-caption">TAP TO PLAY VIDEO</span>
+          </div>
+        </button>
+      `;
+      creditEl.textContent = parsedCustom
+        ? '★ Your Custom YouTube Video'
+        : `▶ Verified Tutorial • ${info.author || 'YouTube'}`;
+      ytExtLink.href = `https://www.youtube.com/watch?v=${encodeURIComponent(vidId)}`;
+      ytExtLink.textContent = 'YouTube ↗';
+    } else if (parsedCustom?.kind === 'vimeo') {
+      const embedSrc = `https://player.vimeo.com/video/${encodeURIComponent(parsedCustom.id)}`;
+      stage.innerHTML = `
+        <iframe src="${embedSrc}" title="${escapeHtml(name)} form demo" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+      `;
+      creditEl.textContent = '★ Your Custom Vimeo Video';
+      ytExtLink.href = parsedCustom.url;
+      ytExtLink.textContent = 'Vimeo ↗';
+    } else {
+      const extUrl = parsedCustom?.url || ytSearchUrl;
+      stage.innerHTML = `
+        <div class="video-fallback">
+          <div class="video-fallback-icon">▶</div>
+          <div class="video-fallback-title">Custom Exercise Video</div>
+          <div class="video-fallback-sub">Paste any YouTube, Shorts, or .mp4 URL below to embed it here — or search YouTube directly.</div>
+          <a href="${escapeHtml(extUrl)}" target="_blank" rel="noopener noreferrer" class="btn-chip-volt" style="margin-top:4px;">Search YouTube ↗</a>
+        </div>
+      `;
+      creditEl.textContent = parsedCustom ? '★ Custom External Link' : 'No default video yet';
+      ytExtLink.href = extUrl;
+      ytExtLink.textContent = 'YouTube ↗';
+    }
+
+    document.getElementById('demo-cues-list').innerHTML = info.cues
+      .map((c) => `<li>${escapeHtml(c)}</li>`)
+      .join('');
+    document.getElementById('demo-avoid-box').innerHTML =
+      `<strong>Avoid:</strong> ${escapeHtml(info.avoid)}`;
+  }
+
+  function saveCustomDemoUrl() {
+    if (!activeDemoContext) return;
+    const raw = document.getElementById('demo-custom-url-input').value.trim();
+    if (!raw) {
+      resetCustomDemoUrl();
+      return;
+    }
+    const parsed = window.parseFitOneVideoUrl ? window.parseFitOneVideoUrl(raw) : null;
+    if (!parsed) {
+      showToast('Paste a valid YouTube, Shorts, Vimeo, or .mp4 URL');
+      return;
+    }
+    state.exerciseVideos[activeDemoContext.name] = raw;
+    saveState();
+    renderFormDemoModal();
+    showToast(`Saved custom video for ${activeDemoContext.name}`);
+  }
+
+  function resetCustomDemoUrl() {
+    if (!activeDemoContext) return;
+    delete state.exerciseVideos[activeDemoContext.name];
+    saveState();
+    renderFormDemoModal();
+    showToast('Restored default tutorial video');
   }
 
   function handleExerciseChosen(name, muscle) {
@@ -1834,6 +2004,23 @@
       showToast('Swapped today\'s daily challenge');
     });
 
+    document.getElementById('btn-today-challenge-demo').addEventListener('click', () => {
+      const ch = getTodayChallenge(0);
+      openFormDemo(ch.movement, ch.muscle, ch.tip);
+    });
+    document.getElementById('btn-ch-watch-demo').addEventListener('click', () => {
+      const s = state.activeSession;
+      if (s && s.type === 'challenge') {
+        openFormDemo(s.movement, s.muscle, s.tip);
+      }
+    });
+    document.getElementById('btn-demo-close').addEventListener('click', closeFormDemo);
+    document.getElementById('btn-demo-save-url').addEventListener('click', saveCustomDemoUrl);
+    document.getElementById('btn-demo-reset-url').addEventListener('click', resetCustomDemoUrl);
+    document.getElementById('modal-form-demo').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-form-demo') closeFormDemo();
+    });
+
     document.getElementById('btn-start-challenge').addEventListener('click', startDailyChallenge);
     document.getElementById('btn-idle-start-challenge').addEventListener('click', startDailyChallenge);
     document.getElementById('btn-quick-empty-gym').addEventListener('click', () => startGymWorkout(null));
@@ -1844,6 +2031,36 @@
     // Delegated clicks across app
     document.addEventListener('click', (e) => {
       const t = e.target;
+
+      // Open Exercise Form Demo Modal
+      const demoBtn = t.closest('[data-open-demo]');
+      if (demoBtn) {
+        openFormDemo(demoBtn.dataset.openDemo, demoBtn.dataset.demoMuscle || 'Strength');
+        return;
+      }
+
+      // Tap lite-YouTube poster to launch inline iframe player
+      const playYtBtn = t.closest('[data-play-yt]');
+      if (playYtBtn) {
+        const vidId = playYtBtn.dataset.playYt;
+        const embedSrc = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vidId)}?autoplay=1&playsinline=1&rel=0&modestbranding=1`;
+        const stage = document.getElementById('demo-video-stage');
+        stage.innerHTML = `
+          <iframe src="${embedSrc}" title="Exercise form demo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        `;
+        return;
+      }
+
+      // MP4 slow-mo speed selector inside demo modal
+      const speedBtn = t.closest('[data-vid-speed]');
+      if (speedBtn) {
+        const vid = document.getElementById('demo-html5-video');
+        if (vid) vid.playbackRate = Number(speedBtn.dataset.vidSpeed) || 1;
+        document.querySelectorAll('[data-vid-speed]').forEach((b) => {
+          b.classList.toggle('active', b === speedBtn);
+        });
+        return;
+      }
 
       // Start routine card
       const routineBtn = t.closest('[data-start-routine]');

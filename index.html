@@ -89,9 +89,14 @@
         <article class="card hero-challenge-card" id="daily-challenge-card">
           <div class="hero-card-top">
             <span id="challenge-tag" class="tag-volt">TODAY'S CHALLENGE #1</span>
-            <button type="button" id="btn-swap-challenge" class="ghost-link-btn" title="Try a different daily challenge">
-              ↻ Swap
-            </button>
+            <div class="hero-card-actions">
+              <button type="button" id="btn-today-challenge-demo" class="btn-demo-pill" title="Watch exercise form demo">
+                ▶ Demo
+              </button>
+              <button type="button" id="btn-swap-challenge" class="ghost-link-btn" title="Try a different daily challenge">
+                ↻ Swap
+              </button>
+            </div>
           </div>
           <h2 id="challenge-title" class="hero-title">50 EXPLOSIVE PUSH-UPS</h2>
           <p id="challenge-desc" class="hero-subtitle">5 sets &times; 10 reps &bull; 45s rest &bull; Chest &amp; Triceps</p>
@@ -236,6 +241,11 @@
               <span class="form-tip-icon" aria-hidden="true">💡</span>
               <span id="ch-form-tip">Brace your core, lower chest with control, and explode up cleanly.</span>
             </div>
+
+            <button type="button" id="btn-ch-watch-demo" class="btn-demo-wide">
+              <span>▶</span>
+              <span>WATCH FORM DEMO &amp; CUES</span>
+            </button>
           </div>
 
           <!-- Tactile Rep Stepper -->
@@ -697,9 +707,71 @@
     </div>
   </div>
 
+  <!-- ================================================================
+       MODAL: EXERCISE FORM DEMO PLAYER (YouTube / MP4 + Offline Cues)
+       ================================================================ -->
+  <div id="modal-form-demo" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
+    <div class="modal-sheet modal-demo-sheet">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div class="demo-header-meta">
+          <span id="demo-muscle-tag" class="eyebrow volt">CHEST</span>
+          <h3 id="demo-modal-title" class="modal-title">BARBELL BENCH PRESS</h3>
+        </div>
+        <button type="button" id="btn-demo-close" class="icon-btn-sm" aria-label="Close form demo">&times;</button>
+      </div>
+
+      <div class="modal-body-scroll demo-body">
+        <!-- Responsive 16:9 Cinema Video Frame -->
+        <div class="video-stage" id="demo-video-stage"></div>
+
+        <!-- Video Source Bar + External YouTube App Button -->
+        <div class="video-meta-bar">
+          <div id="demo-source-credit" class="video-credit">▶ Verified Form Tutorial</div>
+          <a id="demo-yt-external" class="btn-chip-outline" href="#" target="_blank" rel="noopener noreferrer">
+            YouTube ↗
+          </a>
+        </div>
+
+        <!-- Slow-Mo Playback Speed Controls (Shown for Direct MP4 Clips) -->
+        <div id="demo-speed-bar" class="speed-bar hidden">
+          <span class="eyebrow">PLAYBACK SPEED</span>
+          <div class="segmented-control" role="group" aria-label="Video playback speed">
+            <button type="button" class="seg-btn" data-vid-speed="0.5">0.5&times;</button>
+            <button type="button" class="seg-btn" data-vid-speed="0.75">0.75&times;</button>
+            <button type="button" class="seg-btn active" data-vid-speed="1">1&times;</button>
+          </div>
+        </div>
+
+        <!-- Step-by-Step Offline Coaching Cues -->
+        <div class="card demo-cues-card">
+          <div class="eyebrow volt">STEP-BY-STEP FORM CUES (WORKS OFFLINE)</div>
+          <ol id="demo-cues-list" class="demo-cues-list"></ol>
+          <div id="demo-avoid-box" class="demo-avoid-box"></div>
+        </div>
+
+        <!-- Custom Video URL Editor (YouTube / Shorts / Vimeo / Direct MP4) -->
+        <div class="card demo-custom-card">
+          <div class="demo-custom-top">
+            <div>
+              <div class="eyebrow">CUSTOM VIDEO LINK</div>
+              <div class="setting-sub">Paste your favorite YouTube, Shorts, or .mp4 URL</div>
+            </div>
+            <button type="button" id="btn-demo-reset-url" class="ghost-link-btn danger-text hidden">Reset</button>
+          </div>
+          <div class="demo-url-row">
+            <input type="url" id="demo-custom-url-input" class="input-dark" placeholder="https://youtube.com/shorts/... or .mp4" autocomplete="off" />
+            <button type="button" id="btn-demo-save-url" class="btn-chip-volt">SAVE</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="demos.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
